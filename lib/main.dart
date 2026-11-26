@@ -7,9 +7,7 @@ library;
 
 import 'package:analysis_server_plugin/plugin.dart';
 import 'package:analysis_server_plugin/registry.dart';
-import 'package:dimension_lint/src/rules/raw_box_dimension.dart';
-import 'package:dimension_lint/src/rules/raw_edge_insets.dart';
-import 'package:dimension_lint/src/rules/raw_font_size.dart';
+import 'package:dimension_lint/src/rule_registry.dart';
 
 /// The plugin instance discovered by the analysis server.
 final plugin = DimensionLintPlugin();
@@ -25,10 +23,10 @@ class DimensionLintPlugin extends Plugin {
 
   @override
   void register(PluginRegistry registry) {
-    // Registered as a lint rule, so it stays off until a consuming project
+    // Registered as lint rules, so they stay off until a consuming project
     // opts in under `diagnostics`.
-    registry.registerLintRule(RawBoxDimension());
-    registry.registerLintRule(RawEdgeInsets());
-    registry.registerLintRule(RawFontSize());
+    for (var rule in createRules()) {
+      registry.registerLintRule(rule);
+    }
   }
 }

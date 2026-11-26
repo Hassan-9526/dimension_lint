@@ -24,7 +24,7 @@ class Body extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       // REPORTED: raw_edge_insets
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsetsGeometry.all(24),
       child: Column(
         children: [
           // REPORTED: raw_box_dimension

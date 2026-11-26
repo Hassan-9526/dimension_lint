@@ -35,31 +35,28 @@ class FlutterConstructorInvocation {
 FlutterConstructorInvocation? resolveFlutterConstructor(AstNode node) =>
     switch (node) {
       InstanceCreationExpression() => _resolve(
-        node.constructorName.type.element,
-        node.constructorName.name?.name,
+        node.constructorName.element,
         node.argumentList,
       ),
       DotShorthandConstructorInvocation() => _resolve(
-        _target(node.element)?.enclosingElement,
-        // `.new(...)` invokes the unnamed constructor, which the other shape
-        // reports as `null`.
-        node.constructorName.name == 'new' ? null : node.constructorName.name,
+        node.element,
         node.argumentList,
       ),
       _ => null,
     };
 
 FlutterConstructorInvocation? _resolve(
-  Element? type,
-  String? constructorName,
+  ConstructorElement? constructor,
   ArgumentList argumentList,
 ) {
+  if (!isFromFlutterPackage(constructor)) return null;
+  var target = _target(constructor);
+  var type = target?.enclosingElement;
   var typeName = type?.name;
-  // A project may well declare its own `SizedBox`; only Flutter's counts.
   if (typeName == null || !isFromFlutterPackage(type)) return null;
   return FlutterConstructorInvocation(
     typeName: typeName,
-    constructorName: constructorName,
+    constructorName: target?.name == 'new' ? null : target?.name,
     argumentList: argumentList,
   );
 }
@@ -79,7 +76,8 @@ FlutterConstructorInvocation? _resolve(
 ConstructorElement? _target(ConstructorElement? constructor) {
   var current = constructor;
   for (var hops = 0; hops < 8; hops++) {
-    var redirected = current?.redirectedConstructor;
+    if (current == null || !current.isFactory) return current;
+    var redirected = current.redirectedConstructor;
     if (redirected == null) return current;
     current = redirected;
   }

@@ -1,37 +1,33 @@
 # dimension_lint
 
-An analyzer plugin that flags raw numeric literals used as layout dimensions in
-Flutter widget constructors, so a project can enforce its own sizing
-convention.
+Flag hardcoded box sizes, padding, and font sizes in Flutter code reviews
+and in your editor. Use your existing design tokens or ScreenUtil extensions.
 
-This is a **convention-consistency** linter, not a correctness linter.
-Hardcoded sizing is not inherently wrong in Flutter — logical pixels already
-normalize for density, and Material's 8pt grid is specified in logical pixels.
-Every rule is therefore off by default and must be opted into.
+```dart
+SizedBox(height: 16)             // flagged by raw_box_dimension
+SizedBox(height: AppSpacing.md)  // accepted
+```
 
-## Requirements
+## Quick start
 
-Dart 3.11+ (Flutter 3.41+), because analyzer plugins require the
-`analysis_server_plugin` framework. Dart 3.11 is the lowest possible: both
-analyzer 13 and 14 require it, and `analysis_server_plugin` has never supported
-an SDK below 3.9.
-
-On Dart 3.11 and 3.12 pub resolves `analysis_server_plugin` 0.3.24; on 3.13 and
-later it resolves 0.3.25. CI runs the rule tests on both ends, and loads the
-plugin into a real Flutter app at each end too.
-
-One difference at the low end: dot shorthands for `EdgeInsets` (below) rely on
-redirecting factories that Flutter added to `EdgeInsetsGeometry` in a later
-release, so on older Flutter that syntax does not compile in the first place.
-
-## Usage
-
-Either run the installer:
+From your Flutter project root, using Dart 3.11+ (Flutter 3.41+), run
 
 ```sh
 dart pub global activate dimension_lint
 dimension_lint init
 ```
+
+Restart the Dart Analysis Server in your editor. To check the project in CI,
+run
+
+```sh
+dimension_lint check --fatal-infos
+```
+
+Fresh CI runners need the global activation step as well. Commit the generated
+`analysis_options.yaml` so the editor and CI use the same rules.
+
+## Setup details
 
 The installer runs on whichever `dart` is first on your `PATH`, so that one has
 to be 3.11 or newer too -- an older Dart there fails with "version solving
@@ -39,7 +35,7 @@ failed" even when the project itself uses a newer SDK.
 
 If the shell reports `dimension_lint: command not found`, the pub cache's `bin`
 directory is not on your `PATH`. Either add it (`~/.pub-cache/bin`, or
-`%LOCALAPPDATA%\Pub\Cachein` on Windows) or run the command the long way:
+`%LOCALAPPDATA%\Pub\Cache\bin` on Windows) or run the command the long way:
 
 ```sh
 dart pub global run dimension_lint init
@@ -56,7 +52,7 @@ Or add it by hand, under the **top-level** `plugins:` key of
 ```yaml
 plugins:
   dimension_lint:
-    version: ^0.2.1
+    version: ^0.3.0
     diagnostics:
       raw_box_dimension: true
       raw_edge_insets: true
@@ -70,6 +66,51 @@ slow, because the server compiles the plugin before it can run.
 Note that the plugin is **not** a `pubspec.yaml` dependency. `dart pub add`
 only writes to `pubspec.yaml` and cannot enable a plugin, and the app being
 analyzed never links against this package.
+
+## Commands
+
+The package ships a small CLI. It wraps the analyzer rather than replacing it:
+`check` runs `dart analyze`, so the diagnostics are the same ones your editor
+shows, produced by the same plugin.
+
+| Command | Does |
+| --- | --- |
+| `dimension_lint init` | Enable the plugin in `analysis_options.yaml` |
+| `dimension_lint check` | Run `dart analyze` with the plugin's diagnostics |
+| `dimension_lint rules` | Describe the registered rules |
+| `dimension_lint --version` | Print the package version |
+
+Use `-C <dir>` with `init` or `check` to select another project.
+
+Globally activated, the commands are spelled as above. If you prefer to add
+the package as a `dev_dependency` instead, the same commands work through
+`dart run`:
+
+```sh
+dart run dimension_lint check --fatal-infos
+```
+
+### `check`
+
+```sh
+dimension_lint check --fatal-infos
+```
+
+Everything other than `-C` is forwarded to `dart analyze` untouched, so
+`--fatal-infos`, `--fatal-warnings` and anything the analyzer gains later all
+work. The analyzer's own exit code is passed straight back, which is what lets
+it gate a build.
+
+It runs the `dart` that is running the command, rather than searching `PATH`,
+so it cannot pick up a different SDK than the one you invoked.
+
+One thing it adds over calling `dart analyze` yourself: if the project has not
+enabled the plugin, `dart analyze` reports none of these diagnostics and still
+exits `0`, which is indistinguishable from a clean run. `check` detects that
+and exits `78` with instructions. Both `init` and `check` also exit `78` if a
+local plugin entry enables zero registered rules. Edit its `diagnostics`
+mapping to enable the rules you want. When the plugin is configured only
+through an `include:`, `check` warns and runs the analyzer.
 
 ## Rules
 
@@ -169,7 +210,7 @@ What you get instead:
 ```yaml
 plugins:
   dimension_lint:
-    version: ^0.2.1
+    version: ^0.3.0
     diagnostics:
       raw_box_dimension: error
 ```
@@ -206,11 +247,19 @@ literal" and pass under either convention. A mode setting would change nothing.
 
 ## Running in CI
 
-Use `dart analyze`, **not** `flutter analyze`:
+Use `dimension_lint check`, or `dart analyze` -- but **not**
+`flutter analyze`:
+
+```sh
+dimension_lint check --fatal-infos
+```
 
 ```sh
 dart analyze --fatal-infos
 ```
+
+The two run the same analysis. `check` additionally fails loudly when the
+plugin is not configured, instead of exiting `0` having reported nothing.
 
 Two reasons:
 
@@ -237,3 +286,5 @@ compilation.
 ## License
 
 MIT
+
+Created by [Hassan Amir](https://hassanamir.online).

@@ -1,12 +1,16 @@
-## 0.2.1
+## 0.3.0
 
-- Fixes `dimension_lint init` being unavailable as a command. 0.2.0 shipped
-  `bin/dimension_lint.dart` without an `executables:` key in the pubspec, so
-  `dart pub global activate` built the executable but created no shim for it:
-  the documented `dimension_lint init` failed with "command not found" and only
-  `dart pub global run dimension_lint init` worked.
-
-Rule behaviour is unchanged from 0.2.0.
+- Global activation now installs the `dimension_lint` command. Use `rules`
+  to list the rules and `--version` to show the installed version.
+- Adds `dimension_lint check`, which forwards analyzer flags and exit codes.
+  Use `check --fatal-infos` to fail CI on info-level diagnostics.
+- `init` fills an empty `plugins:` mapping, preserves YAML comments and
+  validates the edited configuration before saving.
+- `init` and `check` report exit code 78 when a local plugin entry enables
+  zero registered rules and explain how to enable one. Existing selections
+  and severity settings are preserved.
+- `raw_edge_insets` now reports explicit redirecting factory calls such as
+  `EdgeInsetsGeometry.all(16)`, matching the existing dot shorthand behavior.
 
 ## 0.2.0
 

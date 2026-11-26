@@ -44,6 +44,64 @@ include: package:lints/recommended.yaml
       expect(twice.contents, isNull);
     });
 
+    for (var value in ['', 'null', '{}']) {
+      test('fills empty plugins "$value" once and preserves comments', () {
+        var input =
+            'plugins: $value # keep this comment\r\n'
+            'analyzer: {exclude: [build/**]}\r\n';
+        var result = configurePlugins(input);
+        expect(result.outcome, InstallOutcome.configured);
+        var yaml = loadYaml(result.contents!);
+        expect(yaml['analyzer']['exclude'], ['build/**']);
+        expect(result.contents, contains('# keep this comment'));
+        expect(
+          yaml['plugins']['dimension_lint']['version'],
+          pluginVersionConstraint,
+        );
+        expect(
+          configurePlugins(result.contents!).outcome,
+          InstallOutcome.alreadyConfigured,
+        );
+      });
+    }
+
+    test('preserves deliberate opt-outs and old version constraints', () {
+      for (var value in ['false', 'error']) {
+        var input =
+            'plugins:\n  dimension_lint:\n    version: ^0.2.0\n'
+            '    diagnostics: {raw_font_size: $value}';
+        var result = configurePlugins(input);
+        expect(
+          result.outcome,
+          value == 'false'
+              ? InstallOutcome.noRulesEnabled
+              : InstallOutcome.alreadyConfigured,
+        );
+        expect(result.contents, isNull);
+      }
+    });
+
+    for (var input in ['plugins:', 'plugins:\nlinter: {}\n', 'plugins: {}\n']) {
+      test('configures a bare plugins key in ${input.trim()}', () {
+        var result = configurePlugins(input);
+        expect(result.outcome, InstallOutcome.configured);
+        var parsed = loadYaml(result.contents!);
+        expect(parsed['plugins']['dimension_lint']['diagnostics'].length, 3);
+        expect(
+          configurePlugins(result.contents!).outcome,
+          InstallOutcome.alreadyConfigured,
+        );
+      });
+    }
+
+    test('declines invalid mapping shapes without returning writable text', () {
+      for (var input in ['[unexpected]', 'plugins: [unexpected]']) {
+        var result = configurePlugins(input);
+        expect(result.outcome, InstallOutcome.malformed);
+        expect(result.contents, isNull);
+      }
+    });
+
     test('declines to merge into another plugin block', () {
       var result = configurePlugins('''
 plugins:
